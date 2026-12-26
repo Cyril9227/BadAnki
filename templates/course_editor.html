@@ -17,6 +17,15 @@
     .item-name {
         cursor: pointer;
     }
+    #course-actions .btn {
+        padding-inline: 0.625rem;
+        min-height: 2.75rem;
+        flex: 1 0 auto;
+        white-space: nowrap;
+    }
+    #drop-zone-main:hover, #drop-zone-main:focus-visible {
+        background: rgba(var(--primary-rgb), 0.06);
+    }
     /* The action cluster never shrinks or wraps: a long file name may break
        across lines, but the icons stay on one row beside it. (gap replaces
        the inter-tag whitespace that inline-block relied on.) */
@@ -86,18 +95,16 @@
     <div class="row">
         <!-- File Tree Column -->
         <div class="col-lg-3">
-            <div class="align-items-center mb-2">
-                <h4>Courses</h4>
-                <button class="btn btn-sm btn-outline-success new-folder-btn d-none d-lg-inline-block" data-path="">
-                    {{ icon('plus', 14) }} New Folder
+            <h1 class="h4 mb-3">Courses</h1>
+            <div id="course-actions" class="d-flex flex-wrap gap-2 mb-3">
+                <button type="button" class="btn btn-primary new-file-btn" data-path="">
+                    {{ icon('plus') }} New file
+                </button>
+                <button type="button" class="btn btn-outline-secondary new-folder-btn" data-path="">
+                    {{ icon('folder-plus') }} New folder
                 </button>
             </div>
-            <div id="file-tree">
-                <!-- File tree will be loaded here by JavaScript -->
-            </div>
-            <button class="btn btn-sm btn-outline-success new-folder-btn d-lg-none mt-2" data-path="">
-                {{ icon('plus', 14) }} New Folder
-            </button>
+            <div id="file-tree"></div>
         </div>
 
         <!-- Editor Column -->
@@ -140,11 +147,13 @@
                 <span class="skeleton-line skeleton-pane"></span>
             </div>
             {% endif %}
-            <div id="no-file-selected" class="text-center text-muted pt-5"{% if opening_file %} style="display: none;"{% endif %}>
-                <p>Select a file to start editing or create a new one.</p>
-                <div id="drop-zone-main" class="border rounded p-5 mt-3 text-center text-muted" style="border-style: dashed !important;">
-                    Drag &amp; drop .md files or click here to upload.<br>
-                </div>
+            <div id="no-file-selected" class="text-center text-muted pt-4"{% if opening_file %} style="display: none;"{% endif %}>
+                <p>Open a course or choose <strong>New file</strong> to start writing.</p>
+                <button id="drop-zone-main" type="button" class="btn w-100 rounded-3 p-4 text-body-secondary" style="border: 1px dashed var(--bs-border-color);">
+                    {{ icon('file', 24) }}
+                    <span class="d-block mt-2 fw-semibold text-body">Upload Markdown files</span>
+                    <span class="small">Choose .md files or drop them here</span>
+                </button>
             </div>
         </div>
     </div>
@@ -482,12 +491,9 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     document.body.addEventListener('click', function(e) {
-        const buttonTarget = e.target.closest('.item-actions button');
-        const newFolderRootBtn = e.target.closest('.new-folder-btn:not(.item-actions button)');
-
-        if (buttonTarget || newFolderRootBtn) {
+        const btn = e.target.closest('#course-actions button, .item-actions button');
+        if (btn) {
             e.stopPropagation(); // Prevent the collapse toggle when a button is clicked
-            const btn = buttonTarget || newFolderRootBtn;
             const path = btn.dataset.path;
 
             if (btn.classList.contains('new-file-btn')) {
