@@ -10,6 +10,10 @@ from starlette.types import ASGIApp, Receive, Scope, Send, Message
 
 MAX_REQUEST_BODY_BYTES = int(os.environ.get("MAX_REQUEST_BODY_BYTES", str(5 * 1024 * 1024)))
 
+# As long as the login lasts (REFRESH_COOKIE_MAX_AGE in main.py), so a tab left
+# open never outlives its CSRF token while the session is still valid.
+CSRF_COOKIE_MAX_AGE = 30 * 24 * 3600
+
 
 def _header_value(scope: Scope, name: bytes) -> str | None:
     for header_name, header_value in scope.get("headers", []):
@@ -132,25 +136,21 @@ class CSRFMiddleware:
                 scope["state"] = {}
             scope["state"]["csrf_token"] = csrf_token
 
-            # Only set the cookie if we generated a new token
-            if not existing_csrf_token:
-                async def send_with_csrf_cookie(message: Message) -> None:
-                    if message["type"] == "http.response.start":
-                        headers = list(message.get("headers", []))
-                        # Match the session cookie lifetime (7 days). A shorter
-                        # CSRF cookie expired mid-session and made every POST
-                        # fail with 403 until the page was reloaded — e.g. after
-                        # an hour-long editing session, Save silently broke.
-                        cookie_value = f"csrf_token={csrf_token}; SameSite=Lax; Max-Age={7 * 24 * 3600}; Path=/"
-                        if self._should_use_secure_cookies(scope):
-                            cookie_value += "; Secure"
-                        headers.append((b"set-cookie", cookie_value.encode()))
-                        message = {**message, "headers": headers}
-                    await send(message)
+            # Send the cookie on every GET, not only for a new token: the value
+            # stays the same but the lifetime restarts. Set once, it ran out a
+            # fixed time after the first visit however active the user was, and
+            # the page open at that moment got a 403 on every save.
+            async def send_with_csrf_cookie(message: Message) -> None:
+                if message["type"] == "http.response.start":
+                    headers = list(message.get("headers", []))
+                    cookie_value = f"csrf_token={csrf_token}; SameSite=Lax; Max-Age={CSRF_COOKIE_MAX_AGE}; Path=/"
+                    if self._should_use_secure_cookies(scope):
+                        cookie_value += "; Secure"
+                    headers.append((b"set-cookie", cookie_value.encode()))
+                    message = {**message, "headers": headers}
+                await send(message)
 
-                await self.app(scope, receive, send_with_csrf_cookie)
-            else:
-                await self.app(scope, receive, send)
+            await self.app(scope, receive, send_with_csrf_cookie)
             return
 
         # For state-changing methods, validate the token

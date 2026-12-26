@@ -17,6 +17,16 @@ def test_read_main():
     assert 'Personal Learning App' in response.text
 
 
+def test_csrf_cookie_is_renewed_with_the_same_token():
+    """Set only once, the cookie expired under an active user and the page
+    that was open got a 403 on every save."""
+    from main import REFRESH_COOKIE_MAX_AGE
+    visitor = TestClient(app)
+    token = visitor.get("/").cookies["csrf_token"]
+    again = visitor.get("/auth")
+    assert again.cookies["csrf_token"] == token
+    assert f"Max-Age={REFRESH_COOKIE_MAX_AGE};" in again.headers["set-cookie"]
+
 @pytest.mark.parametrize("path", ["/", "/auth", "/auth/reset"])
 def test_plain_pages_skip_markdown_bundles(path):
     response = client.get(path)
