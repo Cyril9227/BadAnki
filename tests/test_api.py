@@ -1258,6 +1258,18 @@ def test_generate_cards_without_a_key_is_a_client_error():
     assert excinfo.value.status_code == 400
     assert "Anthropic" in excinfo.value.detail
 
+def test_gemini_request_uses_a_supported_model_and_no_sampling_parameters():
+    """gemini-2.5-flash is retired, and its replacement deprecates
+    temperature, top_p and top_k (Google may reject them with a 400)."""
+    from main import generate_cards
+    with patch("google.genai.Client") as mock_client:
+        call = mock_client.return_value.models.generate_content
+        call.return_value.text = '{"cards": [{"question": "Q", "answer": "A", "card_type": "basic"}]}'
+        cards = generate_cards("Some text", mode="gemini", api_key="test-key")
+    assert cards == [{"question": "Q", "answer": "A", "card_type": "basic"}]
+    assert call.call_args.kwargs["model"] == "gemini-3.5-flash-lite"
+    assert not {"temperature", "top_p", "top_k"} & set(call.call_args.kwargs["config"])
+
 def test_generated_cloze_without_a_marker_is_saved_as_basic():
     from main import _validate_generated_cards
     cards = _validate_generated_cards([
