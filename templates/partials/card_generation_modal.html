@@ -69,6 +69,7 @@ document.addEventListener('DOMContentLoaded', function () {
     ];
 
     let generateInFlight = false;
+    let saveInFlight = false;
     const SAVE_LABEL = 'Save Approved Cards';  // matches the button markup above
     let batchTags = [];  // themes to stamp on this batch (see handleGenerateCards)
     // The picker over #batch-tags-input when the page has themes enabled;
@@ -82,7 +83,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // course page passes its own frontmatter tags, so a generated deck arrives
     // already themed instead of needing to be tagged by hand afterwards.
     window.handleGenerateCards = function(apiUrl, contentProvider, csrfToken, cardType = 'basic', seedTags = []) {
-        if (generateInFlight) return;  // Ignore re-entrant clicks while a request is pending.
+        if (generateInFlight || saveInFlight) return;
 
         // Cookie is more reliable than a hidden input on cached pages.
         const effectiveToken = window.getCsrfToken() || csrfToken;
@@ -434,7 +435,19 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-    let saveInFlight = false;
+    // Once the batch is sent, keep the visible selection, themes and edits
+    // consistent with that request. A failed save unlocks the same batch.
+    function setSaving(saving) {
+        saveInFlight = saving;
+        cardsModalEl.querySelector('.modal-body').inert = saving;
+        cardsModalEl.querySelectorAll('[data-bs-dismiss="modal"]').forEach(button => {
+            button.disabled = saving;
+        });
+        saveCardsBtn.disabled = saving;
+        if (saving) saveCardsBtn.textContent = 'Saving...';
+        else refreshApproval();
+    }
+
     saveCardsBtn.addEventListener('click', function() {
         if (saveInFlight) return;
 
@@ -456,10 +469,7 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        saveInFlight = true;
-        saveCardsBtn.disabled = true;
-        const originalLabel = saveCardsBtn.textContent;
-        saveCardsBtn.textContent = 'Saving...';
+        setSaving(true);
 
         // What the picker shows is what gets saved; without a picker the
         // batch keeps the seed tags.
@@ -483,11 +493,7 @@ document.addEventListener('DOMContentLoaded', function () {
             window.toast('error', error.message || 'Could not save the cards.');
             console.error(error);
         })
-        .finally(() => {
-            saveInFlight = false;
-            saveCardsBtn.disabled = false;
-            saveCardsBtn.textContent = originalLabel;
-        });
+        .finally(() => setSaving(false));
     });
 
     // With a static backdrop, only the Close buttons reach here — but they
@@ -496,6 +502,7 @@ document.addEventListener('DOMContentLoaded', function () {
     cardsModalEl.addEventListener('hide.bs.modal', function (e) {
         if (!generatedCardsData.some(Boolean)) return;
         e.preventDefault();
+        if (saveInFlight) return;
         Swal.fire({
             title: 'Discard generated cards?',
             text: 'Cards you have not saved will be lost.',
