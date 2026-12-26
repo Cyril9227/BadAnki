@@ -346,8 +346,7 @@
                         }));
                     } catch (e) { /* storage unavailable */ }
                 }
-                window.location.href = REVIEW_TAG
-                    ? '/review?tag=' + encodeURIComponent(REVIEW_TAG) : '/review';
+                window.location.href = withTag('/review');
             }
         }
 
@@ -373,7 +372,7 @@
                 })
                 .catch(error => {
                     console.error('Skip failed; reloading to recover:', error);
-                    window.location.href = '/review';
+                    window.location.href = withTag('/review');
                 });
         }
 
@@ -415,12 +414,13 @@
                 showAnswer();
             }).catch(error => {
                 console.error('Undo failed; reloading to recover:', error);
-                window.location.href = '/review';
+                window.location.href = withTag('/review');
             });
         }
 
         // Record a rating without a full page reload, then swap in the next card.
-        // Falls back to a normal navigation on any error so a rating is never lost.
+        // Re-read the same queue on error. A dropped response may still mean
+        // the rating was recorded, so don't automatically resubmit it.
         function rate(status) {
             // `navigating` too: the rating buttons stay enabled while a skip
             // or undo is in flight, and a tap then rated the card being
@@ -453,7 +453,7 @@
                 applyReviewPayload(data, 'translateX(2rem)');
             }).catch(error => {
                 console.error('Review submit failed; reloading to recover:', error);
-                window.location.href = '/review';
+                window.location.href = withTag('/review');
             });
         }
 
