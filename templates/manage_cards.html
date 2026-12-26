@@ -565,10 +565,16 @@ document.addEventListener('DOMContentLoaded', function () {
     // --- View persistence: editing a card round-trips through /edit-card,
     // which used to land back here with search, filter, sort, reveal depth
     // and scroll all reset. Save the view when leaving, restore it on load.
-    // sessionStorage is per-tab and dies with it — no stale state later. ---
+    // A tab can outlive a login. Never restore someone else's search or
+    // an older view saved before we recorded which account it belonged to.
     const VIEW_KEY = 'manage-view';
+    const viewOwner = {{ request.state.user.auth_user_id | string | tojson }};
     let savedView = null;
-    try { savedView = JSON.parse(sessionStorage.getItem(VIEW_KEY) || 'null'); } catch (e) { /* corrupt/unavailable */ }
+    try {
+        const view = JSON.parse(sessionStorage.getItem(VIEW_KEY) || 'null');
+        if (view && view.owner === viewOwner) savedView = view;
+        else if (view) sessionStorage.removeItem(VIEW_KEY);
+    } catch (e) { /* corrupt/unavailable */ }
     if (savedView) {
         if (searchInput) searchInput.value = savedView.q || '';
         if (typeFilter && savedView.type) typeFilter.value = savedView.type;
@@ -602,6 +608,7 @@ document.addEventListener('DOMContentLoaded', function () {
     window.addEventListener('pagehide', function () {
         try {
             sessionStorage.setItem(VIEW_KEY, JSON.stringify({
+                owner: viewOwner,
                 q: searchInput ? searchInput.value : '',
                 type: typeFilter ? typeFilter.value : 'all',
                 sort: sortState,
