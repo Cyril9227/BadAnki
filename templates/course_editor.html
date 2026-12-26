@@ -728,7 +728,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const reader = new FileReader();
             reader.onerror = () => reject(new Error(`Could not read ${file.name}`));
             reader.onload = function(event) {
-                const path = uploadDirectory ? `${uploadDirectory}/${file.name}` : file.name;
+                const path = uploadPath(file, uploadDirectory);
                 fetch(`/api/course-content`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
@@ -741,12 +741,54 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    function handleFileUpload(files, uploadDirectory) {
-        const mdFiles = Array.from(files).filter(file => /\.md$/i.test(file.name));
+    const uploadPath = (file, directory) => directory ? `${directory}/${file.name}` : file.name;
+
+    // Saving a course is an upsert, so an upload whose name is already taken
+    // replaces that course for good. Ask first. The tree is fetched again
+    // because the one on screen may predate a change made in another tab.
+    // Resolves to the files to upload; empty means there is nothing to do.
+    async function confirmReplacements(files, directory) {
+        const tree = await fetch('/api/courses-tree').then(handleResponse);
+        const existing = new Set();
+        (function collect(nodes) {
+            nodes.forEach(node => {
+                if (node.type === 'file') existing.add(node.path);
+                collect(node.children || []);
+            });
+        })(tree);
+        const taken = files.filter(file => existing.has(uploadPath(file, directory)));
+        if (taken.length === 0) return files;
+
+        const others = files.filter(file => !taken.includes(file));
+        const result = await Swal.fire({
+            title: taken.length === 1 ? 'Replace existing course?' : `Replace ${taken.length} existing courses?`,
+            text: `Already there: ${taken.map(file => uploadPath(file, directory)).join(', ')}. Replacing cannot be undone.`,
+            icon: 'warning',
+            showCancelButton: true,
+            showDenyButton: others.length > 0,
+            confirmButtonText: 'Replace',
+            denyButtonText: 'Upload only the new ones',
+            customClass: Object.assign(window.swalClasses('btn btn-danger'), { denyButton: 'btn btn-outline-secondary' })
+        });
+        if (result.isConfirmed) return files;
+        return result.isDenied ? others : [];
+    }
+
+    async function handleFileUpload(files, uploadDirectory) {
+        let mdFiles = Array.from(files).filter(file => /\.md$/i.test(file.name));
         if (mdFiles.length === 0) {
             window.toast('error', 'No Markdown (.md) files found.');
             return;
         }
+        try {
+            mdFiles = await confirmReplacements(mdFiles, uploadDirectory);
+        } catch (error) {
+            // Without the list there is no telling what would be replaced.
+            window.toast('error', 'Nothing was uploaded. ' + error.message);
+            console.error(error);
+            return;
+        }
+        if (mdFiles.length === 0) return;
 
         // Wait for every upload (success or failure) so the summary toast always
         // fires — the old per-file counter never reported when one file failed.
@@ -762,6 +804,12 @@ document.addEventListener('DOMContentLoaded', function () {
                         : `Uploaded ${succeeded} file(s), ${failed.length} failed`
                 );
                 failed.forEach(r => console.error('Upload failed:', r.reason));
+                // The open course was just replaced: reload it, or the next
+                // Save would put the old text back over the upload.
+                const openPath = currentFilePathInput.value;
+                if (mdFiles.some((file, i) => results[i].status === 'fulfilled' && uploadPath(file, uploadDirectory) === openPath)) {
+                    loadEditorContent(openPath);
+                }
             });
     }
 
