@@ -605,6 +605,8 @@
             const script = document.createElement('script');
             script.id = 'MathJax-script';
             script.src = 'https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js';
+            script.integrity = 'sha384-KKWa9jJ1MZvssLeOoXG6FiOAZfAgmzsIIfw8BXwI9+kYm0lPCbC6yTQPBC00F1/L';
+            script.crossOrigin = 'anonymous';
             script.onload = function () { resolve(window.MathJax.startup.promise); };
             script.onerror = function () {
                 // Clear the memo first: without this the rejected promise is
@@ -892,10 +894,16 @@
             const css = document.createElement('link');
             css.rel = 'stylesheet';
             css.href = 'https://cdn.jsdelivr.net/npm/sweetalert2@11.26.25/dist/sweetalert2.min.css';
+            css.integrity = 'sha384-dCW5imOdApH6OwpFau8cZNKjqVbJYnCA5q+8YsMYP3XwXKsV6Jfz1u6MZLnXaBsS';
+            css.crossOrigin = 'anonymous';
             document.head.appendChild(css);
 
             const script = document.createElement('script');
-            script.src = 'https://cdn.jsdelivr.net/npm/sweetalert2@11.26.25';
+            // The package's own file, not the bare package URL: that one is
+            // the CDN's choice of file, which a fixed hash cannot rely on.
+            script.src = 'https://cdn.jsdelivr.net/npm/sweetalert2@11.26.25/dist/sweetalert2.all.min.js';
+            script.integrity = 'sha384-nLoOnA/BDh8A/jxqtckg4DumuCGOBYUnNJLZdQz/zfYNp3wcjGSoWTAzgko06G/2';
+            script.crossOrigin = 'anonymous';
             script.onload = resolve;
             script.onerror = function () {
                 // Don't memoize the failure, or one flaky fetch disables every
