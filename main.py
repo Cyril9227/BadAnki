@@ -1854,7 +1854,8 @@ async def api_remove_api_key(data: RemoveApiKey, conn: psycopg2.extensions.conne
     return {"success": True}
 
 # --- Tag-based Views ---
-@app.get("/tags/{tag_name}", response_class=HTMLResponse)
+# :path because a tag may contain a slash ("ci/cd"), even percent-encoded.
+@app.get("/tags/{tag_name:path}", response_class=HTMLResponse)
 async def view_courses_by_tag(request: Request, tag_name: str, conn: psycopg2.extensions.connection = Depends(get_db), user: User = Depends(get_current_active_user)):
     courses = crud.get_courses_by_tag_for_user(conn, tag_name, auth_user_id=user.auth_user_id)
     return templates.TemplateResponse(request, "tag_courses.html", {"tag": tag_name, "courses": courses})
