@@ -827,7 +827,7 @@ async def get_current_user(request: Request, conn: psycopg2.extensions.connectio
         return User(**profile)
     return None
 
-@app.get("/logout")
+@app.post("/logout")
 async def logout(request: Request):
     token = request.cookies.get("access_token")
     if token:
