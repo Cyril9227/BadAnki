@@ -15,7 +15,19 @@
 {{ super() }}
 <style>
     .item-name {
-        cursor: pointer;
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+        text-align: left;
+        color: inherit;
+        padding: 0.25rem 0;
+        border: 0;
+        background: none;
+    }
+    .item-name:focus-visible {
+        outline: 2px solid rgb(var(--primary-rgb));
+        outline-offset: 2px;
+        border-radius: 0.25rem;
     }
     #course-actions .btn {
         padding-inline: 0.625rem;
@@ -34,7 +46,8 @@
         flex-shrink: 0;
         gap: 0.25rem;
     }
-    .list-group-item:hover .item-actions {
+    .list-group-item:hover .item-actions,
+    .list-group-item:focus-within .item-actions {
         display: inline-flex;
     }
     /* No hover on touch devices — the actions must simply be there. */
@@ -214,21 +227,17 @@ document.addEventListener('DOMContentLoaded', function () {
     // delete) doesn't collapse everything back down.
     function getExpandedFolders() {
         return Array.from(fileTreeContainer.querySelectorAll('.folder-item'))
-            .filter(item => {
-                const header = item.closest('[data-bs-toggle="collapse"]');
-                return header && header.getAttribute('aria-expanded') === 'true';
-            })
+            .filter(item => item.getAttribute('aria-expanded') === 'true')
             .map(item => item.dataset.path);
     }
 
     function expandFolder(path) {
         const item = fileTreeContainer.querySelector(`.folder-item[data-path="${CSS.escape(path)}"]`);
         if (!item) return;
-        const header = item.closest('[data-bs-toggle="collapse"]');
-        const collapse = header && document.querySelector(header.getAttribute('href'));
+        const collapse = document.getElementById(item.getAttribute('aria-controls'));
         if (collapse) {
             collapse.classList.add('show');
-            header.setAttribute('aria-expanded', 'true');
+            item.setAttribute('aria-expanded', 'true');
         }
     }
 
@@ -265,10 +274,11 @@ document.addEventListener('DOMContentLoaded', function () {
             if (node.type === 'directory') {
                 html += `
                     <div style="padding-left: ${padding}px;">
-                        <div class="list-group-item d-flex justify-content-between align-items-center" draggable="true" data-drag-path="${dataPath}" data-drag-type="folder" data-bs-toggle="collapse" href="#${collapseId}" role="button" aria-expanded="false" aria-controls="${collapseId}">
-                            <span class="item-name folder-item" data-path="${dataPath}">
+                        <div class="list-group-item d-flex justify-content-between align-items-center" draggable="true" data-drag-path="${dataPath}" data-drag-type="folder">
+                            <button type="button" class="item-name folder-item" data-path="${dataPath}"
+                                    data-bs-toggle="collapse" data-bs-target="#${collapseId}" aria-expanded="false" aria-controls="${collapseId}">
                                 ${ICONS.folder} ${displayName}
-                            </span>
+                            </button>
                             <span class="item-actions">
                                 <button class="btn btn-outline-success new-file-btn" data-path="${dataPath}" title="New File" aria-label="New file in folder">${ICONS.plus}</button>
                                 <button class="btn btn-outline-success new-folder-btn" data-path="${dataPath}" title="New Subfolder" aria-label="New subfolder">${ICONS.folderPlus}</button>
@@ -285,9 +295,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 html += `
                     <div style="padding-left: ${padding}px;">
                         <div class="list-group-item d-flex justify-content-between align-items-center" draggable="true" data-drag-path="${dataPath}" data-drag-type="file">
-                            <span class="item-name file-item" data-path="${dataPath}">
+                            <button type="button" class="item-name file-item" data-path="${dataPath}">
                                 ${ICONS.file} ${displayName}
-                            </span>
+                            </button>
                             <span class="item-actions">
                                 <button class="btn btn-outline-secondary rename-item-btn" data-path="${dataPath}" data-type="file" title="Rename / Move File" aria-label="Rename file">${ICONS.pen}</button>
                                 <button class="btn btn-outline-danger delete-item-btn" data-path="${dataPath}" data-type="file" title="Delete File" aria-label="Delete file">${ICONS.trash}</button>
