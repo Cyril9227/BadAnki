@@ -288,9 +288,8 @@ if (deleteAccountBtn) {
         deleteAccountBtn.disabled = true;
         window.fetchJson('/api/delete-account', { method: 'POST' })
         .then(() => {
-            // /logout clears the session cookies (its token-revoke call fails
-            // harmlessly for a deleted user) and lands on the login page.
-            window.location.href = '/logout';
+            // Use the same CSRF-protected sign-out as the account menu.
+            document.getElementById('logout-form').requestSubmit();
         })
         .catch(error => {
             deleteAccountBtn.disabled = false;

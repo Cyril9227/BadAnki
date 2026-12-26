@@ -400,13 +400,18 @@ def create_test_card(db_conn, user_id, question, answer, due_date=None):
 @patch("main.supabase.auth.get_user")
 def test_logout(mock_get_user, mock_sign_out, client, db_conn):
     # Mock authenticated user
-    auth_client, user_id, _ = authenticate_client(mock_get_user, client, db_conn, email="logoutuser@example.com")
-    assert "access_token" in auth_client.cookies
+    auth_client, _, csrf_token = authenticate_client(mock_get_user, client, db_conn, email="logoutuser@example.com")
+    assert 'action="/logout" method="post"' in auth_client.get("/").text
 
-    # Logout
-    response = auth_client.get("/logout", follow_redirects=False)
-    
-    # Check redirect to login page
+    # Following a link or posting without the form token must leave the session intact.
+    assert auth_client.get("/logout", follow_redirects=False).status_code == 405
+    assert auth_client.post("/logout", follow_redirects=False).status_code == 403
+    assert "access_token" in auth_client.cookies
+    mock_sign_out.assert_not_called()
+
+    response = auth_client.post("/logout", data={"csrf_token": csrf_token}, follow_redirects=False)
+
+    # Check redirect to the home page
     assert response.status_code == 303
     assert response.headers["location"] == "/"
     

@@ -27,15 +27,13 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 
     <!-- Prefetch same-origin pages on hover/press so navigations feel instant.
-         Chromium-only; other browsers ignore the script type. GET /logout has
-         side effects and /api endpoints aren't pages — keep both out. -->
+         Chromium-only. API endpoints aren't pages. -->
     <script type="speculationrules">
     {
         "prefetch": [{
             "where": {
                 "and": [
                     { "href_matches": "/*" },
-                    { "not": { "href_matches": "/logout" } },
                     { "not": { "href_matches": "/api/*" } }
                 ]
             },
@@ -806,7 +804,12 @@
                         <li><a class="dropdown-item" href="/stats">Stats</a></li>
                         <li><a class="dropdown-item" href="/settings">Settings</a></li>
                         <li><hr class="dropdown-divider"></li>
-                        <li><a class="dropdown-item" href="/logout">Logout</a></li>
+                        <li>
+                            <form id="logout-form" action="/logout" method="post">
+                                <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+                                <button type="submit" class="dropdown-item">Logout</button>
+                            </form>
+                        </li>
                     </ul>
                 </div>
                 {% else %}
@@ -970,8 +973,12 @@
         // Signing out waits on a Supabase token-revoke round trip before the
         // page changes — acknowledge the click so the wait doesn't read as a
         // freeze.
-        document.querySelectorAll('a[href="/logout"]').forEach(link => {
-            link.addEventListener('click', () => window.toast('info', 'Signing out…'));
+        const logoutForm = document.getElementById('logout-form');
+        if (logoutForm) logoutForm.addEventListener('submit', () => {
+            // Another tab may have rotated the cookie since this page loaded.
+            const token = window.getCsrfToken();
+            if (token) logoutForm.elements.csrf_token.value = token;
+            window.toast('info', 'Signing out…');
         });
 
         // Highlight the nav entry for the current section, including sub-pages
