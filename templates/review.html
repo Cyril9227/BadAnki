@@ -7,15 +7,48 @@
 {% block head %}
 {{ super() }}
 <style>
-    /* Review page specific mobile optimizations */
-    @media (max-width: 576px) {
-        /* No extra side margins on the review card: the column's own gutter
-           already insets it, and the deck status card below has no margins —
-           the two panels were rendering at different widths. */
-        .card-body {
-            padding: 1rem;
-        }
+    #review-card, .deck-summary { max-width: 40rem; }
+    #review-card .card-header, #review-card .card-footer {
+        background: transparent;
+        border: 0;
     }
+    #review-card .card-header { padding: 1rem 1rem 0; }
+    .review-theme {
+        max-width: 100%;
+        overflow-wrap: anywhere;
+        background: rgba(var(--primary-rgb), 0.1);
+    }
+    .review-theme a { min-width: 2rem; line-height: 2rem; }
+    #review-card-body { padding: 2rem 1rem; }
+    #review-card .card-title {
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--bs-secondary-color);
+    }
+    .review-card-content > :last-child { margin-bottom: 0; }
+    #answer-section:focus-visible {
+        outline: 2px solid rgb(var(--primary-rgb));
+        outline-offset: 0.5rem;
+        border-radius: 0.25rem;
+    }
+    #review-card .kbd-hint {
+        background: rgba(0, 0, 0, 0.22);
+        border-color: rgba(255, 255, 255, 0.5);
+        color: white;
+    }
+    #review-card .card-footer { padding: 0 1rem 0.25rem; }
+    #review-card .btn { min-height: 2.75rem; }
+    .rating-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem;
+    }
+    .rating-btn { padding-inline: 0.25rem; overflow-wrap: anywhere; }
+    .deck-summary { font-variant-numeric: tabular-nums; }
+    .deck-summary > div { flex: 1; }
+    .deck-summary > div + div { border-left: 1px solid var(--bs-border-color); }
+    .deck-summary dt { color: var(--bs-secondary-color); font-weight: 400; }
+    .deck-summary dd { margin-bottom: 0; font-size: 1.125rem; font-weight: 600; }
 
     .review-card-content pre,
     .review-card-content code {
@@ -54,63 +87,70 @@
         to { opacity: 1; transform: none; }
     }
 
-    /* Keyboard hints are noise on touch-only devices. */
-    @media (hover: none) and (pointer: coarse) {
+    /* Save space on narrow screens and touch-only devices. */
+    @media (hover: none) and (pointer: coarse), (max-width: 479px) {
         .kbd-hint { display: none; }
     }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="card text-center mx-auto" id="review-card" style="max-width: 40rem;"
+<div class="card text-center mx-auto" id="review-card"
      role="region" aria-label="Review card">
-    <div class="card-header">
-        Review Card
-        <span id="card-type-badge" class="badge bg-info ms-2" style="display: none;">Cloze</span>
-        {% if tag %}
-        {# One tap out of the theme and back to the full queue. #}
-        <span class="badge rounded-pill text-bg-primary ms-2">
-            {{ tag }}
-            <a href="/review" class="text-white text-decoration-none ms-1"
-               aria-label="Leave the {{ tag }} theme and review everything due">&times;</a>
+    <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div class="d-flex align-items-center flex-wrap gap-2">
+            {% if tag %}
+            <span class="review-theme rounded-pill d-inline-flex align-items-center ps-3 small fw-semibold">
+                {{ tag }}
+                <a href="/review" class="text-body text-decoration-none fs-5"
+                   aria-label="Leave the {{ tag }} theme and review everything due">&times;</a>
+            </span>
+            {% else %}
+            <span class="fw-semibold">Review</span>
+            {% endif %}
+            <span id="card-type-badge" class="badge text-bg-info" style="display: none;">Cloze</span>
+        </div>
+        <span class="small text-body-secondary text-nowrap">
+            <strong id="due-today-badge" class="text-body">{{ due_today_count }}</strong> due now
         </span>
-        {% endif %}
     </div>
     <div class="card-body" id="review-card-body">
         <div class="question">
-            <h5 class="card-title" id="question-title">Question</h5>
+            <h1 class="card-title" id="question-title">Question</h1>
             <div class="card-text fs-4 markdown-content review-card-content" id="question-content"><span class="skeleton-line w-75" aria-hidden="true"></span><span class="skeleton-line w-50" aria-hidden="true"></span></div>
         </div>
-        <hr>
         {# tabindex + focus() on reveal rather than aria-live: the answer can be
            long markdown or math, and focusing the region reads it in place and
            leaves Tab pointing at the rating buttons. A live region would also
            risk announcing again when the section is hidden for the next card. #}
-        <div class="answer" id="answer-section" style="display: none;" tabindex="-1">
-            <h5 class="card-title">Answer</h5>
+        <div class="answer border-top mt-4 pt-4" id="answer-section" style="display: none;" tabindex="-1">
+            <h2 class="card-title">Answer</h2>
             <div class="card-text fs-4 markdown-content review-card-content" id="answer-content"></div>
         </div>
     </div>
-    <div class="card-footer text-muted">
-        <button class="btn btn-primary" id="show-answer-btn" type="button" aria-keyshortcuts="Space">Show Answer</button>
-        <div class="form-text mt-2 kbd-hint" id="show-answer-hint">Shortcut: <kbd>Space</kbd> Show answer · <kbd>→</kbd> Skip</div>
-
-        <form id="review-form" action="/review/{{ card.id }}" method="post" class="mt-3" style="display: none;">
+    <div class="card-footer">
+        <button class="btn btn-primary w-100" id="show-answer-btn" type="button" aria-keyshortcuts="Space">
+            Show Answer <kbd class="kbd-hint ms-1" aria-hidden="true">Space</kbd>
+        </button>
+        <form id="review-form" action="/review/{{ card.id }}" method="post" style="display: none;">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             {% if tag %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
-            <div class="d-grid gap-2 d-sm-flex justify-content-sm-center">
-                <button type="submit" name="status" value="remembered" class="btn btn-success rating-btn" aria-keyshortcuts="1">Remembered</button>
-                <button type="submit" name="status" value="forgot" class="btn btn-danger rating-btn" aria-keyshortcuts="2">Forgot</button>
+            <div class="rating-actions">
+                <button type="submit" name="status" value="remembered" class="btn btn-success rating-btn" aria-keyshortcuts="1">
+                    Remembered <kbd class="kbd-hint ms-1" aria-hidden="true">1</kbd>
+                </button>
+                <button type="submit" name="status" value="forgot" class="btn btn-danger rating-btn" aria-keyshortcuts="2">
+                    Forgot <kbd class="kbd-hint ms-1" aria-hidden="true">2</kbd>
+                </button>
             </div>
-            <div class="form-text mt-2 kbd-hint">Shortcuts: <kbd>1</kbd> Remembered · <kbd>2</kbd> Forgot · <kbd>←</kbd> Back</div>
         </form>
 
         {# Swipe left / right does the same on touch devices. The aria-labels
            keep the arrow glyphs out of the accessible name while still
            containing the visible word, so voice control still matches. #}
-        <div class="d-flex justify-content-between mt-2">
-            <button type="button" id="back-btn" class="btn btn-link btn-sm text-body-secondary p-0 text-decoration-none" style="visibility: hidden;" aria-label="Back to the previous card" aria-keyshortcuts="ArrowLeft">← Back</button>
-            <button type="button" id="skip-btn" class="btn btn-link btn-sm text-body-secondary p-0 text-decoration-none" aria-label="Skip this card for now" aria-keyshortcuts="ArrowRight">Skip →</button>
+        <div class="d-flex justify-content-between mt-1">
+            <button type="button" id="back-btn" class="btn btn-link btn-sm text-body-secondary text-decoration-none" style="visibility: hidden;" aria-label="Back to the previous card" aria-keyshortcuts="ArrowLeft">← Back</button>
+            <button type="button" id="skip-btn" class="btn btn-link btn-sm text-body-secondary text-decoration-none" aria-label="Skip this card for now" aria-keyshortcuts="ArrowRight">Skip →</button>
         </div>
     </div>
 </div>
@@ -128,33 +168,22 @@
 }
 </script>
 
-<div class="card mt-4 mx-auto" style="max-width: 40rem;">
-    <div class="card-header">
-        Deck Status
+<dl class="deck-summary d-flex text-center small mt-4 mx-auto" aria-label="Deck status">
+    <div>
+        <dt>Total cards</dt>
+        <dd id="total-cards-badge">{{ total_cards }}</dd>
     </div>
-    <ul class="list-group list-group-flush">
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-            Total Cards
-            <span id="total-cards-badge" class="badge bg-primary rounded-pill">{{ total_cards }}</span>
-        </li>
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-            Due Today
-            <span id="due-today-badge" class="badge bg-warning text-dark rounded-pill">{{ due_today_count }}</span>
-        </li>
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-            New Cards
-            <span id="new-cards-badge" class="badge bg-info text-dark rounded-pill">{{ new_cards_count }}</span>
-        </li>
-        {% if streak_current is not none %}
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-            Day Streak
-            {# The flame is decoration; inside the accessible name it read as
-               "Day Streak, fire, 5". #}
-            <span class="badge bg-danger rounded-pill"><span aria-hidden="true">🔥</span> <span id="streak-badge">{{ streak_current }}</span></span>
-        </li>
-        {% endif %}
-    </ul>
-</div>
+    <div>
+        <dt>New cards</dt>
+        <dd id="new-cards-badge">{{ new_cards_count }}</dd>
+    </div>
+    {% if streak_current is not none %}
+    <div>
+        <dt>Day streak</dt>
+        <dd><span aria-hidden="true">🔥</span> <span id="streak-badge">{{ streak_current }}</span></dd>
+    </div>
+    {% endif %}
+</dl>
 
 {% endblock %}
 
@@ -170,7 +199,6 @@
         const answerContent = document.getElementById('answer-content');
         const questionTitle = document.getElementById('question-title');
         const cardTypeBadge = document.getElementById('card-type-badge');
-        const showAnswerHint = document.getElementById('show-answer-hint');
         const cardBody = document.getElementById('review-card-body');
         const reviewCard = document.getElementById('review-card');
         const backBtn = document.getElementById('back-btn');
@@ -249,7 +277,6 @@
             answerSection.classList.add('reveal-in');
             reviewForm.classList.add('reveal-in');
             showAnswerBtn.style.display = 'none';
-            if (showAnswerHint) showAnswerHint.style.display = 'none';
             // For cloze cards, also reveal the hidden words in place so the
             // answer is read in context instead of only as a bare word below.
             if (currentCardData &&
@@ -278,7 +305,6 @@
             reviewForm.classList.remove('reveal-in');
             showAnswerBtn.style.display = 'inline-block';
             showAnswerBtn.disabled = false;
-            if (showAnswerHint) showAnswerHint.style.display = '';
             ratingButtons.forEach(btn => { btn.disabled = false; btn.classList.remove('btn-loading'); });
             backBtn.style.visibility = sessionHistory.length ? 'visible' : 'hidden';
             // Rating buttons are hidden by the reset, which drops focus to
