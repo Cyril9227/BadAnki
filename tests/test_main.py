@@ -15,3 +15,12 @@ def test_read_main():
     assert response.status_code == 200
     # Check for a more specific element in the home page template
     assert 'Personal Learning App' in response.text
+
+
+@pytest.mark.parametrize("path", ["/", "/auth", "/auth/reset"])
+def test_plain_pages_skip_markdown_bundles(path):
+    response = client.get(path)
+    assert response.status_code == 200
+    assert "npm/marked@" not in response.text
+    assert "npm/dompurify@" not in response.text
+    assert "window.fetchJson" in response.text
