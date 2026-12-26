@@ -136,7 +136,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const form = document.getElementById('new-card-form');
     // Two Save buttons exist (in-card on desktop, below the preview on
     // mobile); state changes must hit both.
-    const submitBtns = Array.from(document.querySelectorAll('button[type="submit"]'));
+    const submitBtns = Array.from(form.elements).filter(el => el.type === 'submit');
 
     function renderPreview(preview, text) {
         preview.innerHTML = window.safeMarkdown(text);
@@ -239,7 +239,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // --- AI topic bar: the shared modal handles preview/approve/save ---
     const aiTopicInput = document.getElementById('ai-topic-input');
-    const aiCsrfToken = document.querySelector('input[name="csrf_token"]').value;
+    const aiCsrfToken = form.elements.csrf_token.value;
     const aiCardType = () => document.querySelector('input[name="ai-card-type"]:checked').value;
     const aiMenu = document.getElementById('ai-generate-menu');
     function aiGenerate(provider) {

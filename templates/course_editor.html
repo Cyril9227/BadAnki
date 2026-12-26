@@ -164,7 +164,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const editorForm = document.getElementById('editor-form');
     const editingFilename = document.getElementById('editing-filename');
     const currentFilePathInput = document.getElementById('current-file-path');
-    const saveBtn = document.querySelector('button[type="submit"]'); // Re-target the save button
+    const saveBtn = document.querySelector('button[form="editor-form"]');
     const dropZoneMain = document.getElementById('drop-zone-main');
     const dropZoneEditor = document.getElementById('drop-zone-editor');
     const fileInput = document.getElementById('file-input');
