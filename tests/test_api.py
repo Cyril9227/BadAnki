@@ -667,6 +667,18 @@ def test_pinned_cdn_assets_are_versioned():
         assert "npm/marked@" in body
         assert "npm/marked/marked.min.js" not in body
 
+def test_lazily_loaded_cdn_files_carry_integrity_hashes():
+    """These are created from JavaScript, so nothing in the markup shows that
+    a hash is missing. Every CDN .src/.href must be followed by one."""
+    import re
+    for name in ("layout.html", "render_card.html"):
+        lines = open(f"templates/{name}", encoding="utf-8").read().splitlines()
+        loads = [i for i, line in enumerate(lines) if re.search(r"\.(src|href) = 'https://cdn", line)]
+        assert loads, name
+        for i in loads:
+            assert ".integrity = 'sha384-" in lines[i + 1], lines[i]
+            assert ".crossOrigin = 'anonymous'" in lines[i + 2], lines[i]
+
 @patch("main.supabase.auth.get_user")
 def test_create_card(mock_get_user, client, db_conn):
     auth_client, user_id, csrf_token = authenticate_client(mock_get_user, client, db_conn, email="cardcreator@example.com")
