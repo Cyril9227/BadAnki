@@ -193,7 +193,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 fileTreeContainer.innerHTML = buildTreeHTML(data);
                 restoreTreeState(expandedPaths);
             })
-            .catch(handleError);
+            .catch(error => {
+                // A tree failure must not trigger another tree refresh.
+                window.toast('error', 'Could not load courses. ' + error.message);
+                console.error(error);
+            });
     }
 
     // Folders the user has opened, so rebuilding the tree (after save/upload/
@@ -759,16 +763,9 @@ document.addEventListener('DOMContentLoaded', function () {
         const isNotFound = error.status === 404 || /not found/i.test(error.message);
 
         if (isNotFound) {
-            // A freshly deleted file (e.g. from another tab). Drop the buffer
-            // and the dirty flag with it — a silent reset used to leave
-            // isDirty set, so beforeunload and the next file click kept
-            // warning about edits to a file that no longer exists.
-            editorContainer.style.display = 'none';
-            noFileSelected.style.display = 'block';
-            currentFilePathInput.value = '';
-            markdownEditor.value = '';
-            isDirty = false;
-            window.toast('warning', 'That file no longer exists.');
+            // The missing item may be unrelated to the open buffer. Only
+            // deleteItem can confirm that the open file was actually removed.
+            window.toast('warning', 'That file or folder no longer exists.');
             loadFileTree();
         } else {
             window.toast('error', error.message || 'Something went wrong.');
