@@ -514,7 +514,12 @@ document.addEventListener('DOMContentLoaded', function () {
         order.forEach(function (row) { tbody.appendChild(row); });
         // Sorting restarts the reveal window from the top; a restored view
         // (see below) keeps its saved depth instead.
-        if (resetReveal) revealLimit = PAGE_SIZE;
+        if (resetReveal) {
+            // Either sort control can move checked cards outside the first
+            // page. Drop the selection just as search and filtering do.
+            clearSelection();
+            revealLimit = PAGE_SIZE;
+        }
         refresh();
     }
 
@@ -673,7 +678,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!selectedCount) return [];
         return allRows.filter(function (row) {
             const box = row.querySelector('.row-select');
-            return box && box.checked;
+            return box && box.checked && row.style.display !== 'none';
         });
     }
 
