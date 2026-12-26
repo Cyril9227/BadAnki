@@ -78,17 +78,30 @@
             menu.classList.remove('show'); menu.textContent = '';
             field.setAttribute('aria-expanded', 'false'); field.removeAttribute('aria-activedescendant');
         }
+        function highlight(index) {
+            var previous = menu.children[highlighted];
+            if (previous) {
+                previous.firstElementChild.classList.remove('active');
+                previous.firstElementChild.setAttribute('aria-selected', 'false');
+            }
+            highlighted = index;
+            var active = menu.children[index].firstElementChild;
+            active.classList.add('active');
+            active.setAttribute('aria-selected', 'true');
+            field.setAttribute('aria-activedescendant', active.id);
+            active.scrollIntoView({ block: 'nearest' });
+        }
         function renderMenu() {
+            if (document.activeElement !== field) { close(); return; }
             var list = candidates();
-            if (!list.length || document.activeElement !== field) { close(); return; }
-            highlighted = Math.min(highlighted, list.length - 1);
+            if (!list.length) { close(); return; }
             menu.textContent = '';
             list.forEach(function (item, i) {
                 var li = document.createElement('li');
                 var btn = document.createElement('button');
                 btn.type = 'button'; btn.id = base + '-option-' + i;
-                btn.className = 'dropdown-item' + (i === highlighted ? ' active' : '');
-                btn.setAttribute('role', 'option'); btn.setAttribute('aria-selected', i === highlighted ? 'true' : 'false');
+                btn.className = 'dropdown-item';
+                btn.setAttribute('role', 'option'); btn.setAttribute('aria-selected', 'false');
                 if (item.create) {
                     btn.appendChild(document.createTextNode('Create '));
                     var name = document.createElement('strong'); name.textContent = item.value; btn.appendChild(name);
@@ -102,9 +115,7 @@
             });
             menu.classList.add('show');
             field.setAttribute('aria-expanded', 'true');
-            field.setAttribute('aria-activedescendant', base + '-option-' + highlighted);
-            var active = menu.children[highlighted];
-            if (active && active.scrollIntoView) active.scrollIntoView({ block: 'nearest' });
+            highlight(Math.min(highlighted, list.length - 1));
         }
         function renderChips() {
             Array.prototype.forEach.call(control.querySelectorAll('.theme-chip'), function (c) { c.remove(); });
@@ -153,15 +164,16 @@
             highlighted = 0; renderMenu();
         });
         field.addEventListener('keydown', function (e) {
-            var list = candidates();
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                 e.preventDefault();
-                if (!list.length) return;
-                if (!menu.classList.contains('show')) highlighted = 0;
-                else highlighted = (highlighted + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length;
-                renderMenu();
+                // The options haven't changed. Move the highlight without
+                // filtering, rebuilding or replacing any option nodes.
+                var count = menu.children.length;
+                if (!count) { highlighted = 0; renderMenu(); return; }
+                highlight((highlighted + (e.key === 'ArrowDown' ? 1 : -1) + count) % count);
             } else if (e.key === 'Enter') {
                 e.preventDefault(); // picks a theme; never submits the form from here
+                var list = candidates();
                 if (list.length) add(list[Math.min(highlighted, list.length - 1)].value);
                 else field.value = ''; // typed a theme that is already selected
             } else if (e.key === 'Escape' && menu.classList.contains('show')) {
