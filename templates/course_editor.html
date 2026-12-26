@@ -411,10 +411,7 @@ document.addEventListener('DOMContentLoaded', function () {
             showCancelButton: true,
             customClass: window.swalClasses('btn btn-danger'),
             confirmButtonText: 'Yes, discard'
-        }).then(result => {
-            if (result.isConfirmed) clearDraft(currentFilePathInput.value);
-            return result.isConfirmed;
-        });
+        }).then(result => result.isConfirmed);
     }
 
     // The initial-load skeleton (rendered when the page opens straight onto a
@@ -424,12 +421,28 @@ document.addEventListener('DOMContentLoaded', function () {
         if (skeleton) skeleton.remove();
     }
 
+    let pendingOpen = null;
     function loadEditorContent(path) {
+        // A second selection supersedes the first, even if its response
+        // arrives sooner. Keep the current file usable while we wait.
+        if (pendingOpen) pendingOpen.abort();
+        const controller = new AbortController();
+        pendingOpen = controller;
+        const openPath = currentFilePathInput.value;
+        const before = markdownEditor.value;
         confirmDiscardEdits().then(confirmed => {
-            if (!confirmed) return;
-            fetch(`/api/course-content/${encodeURIComponent(path)}`)
+            if (controller.signal.aborted) return;
+            if (!confirmed) { pendingOpen = null; return; }
+            fetch(`/api/course-content/${encodeURIComponent(path)}`, { signal: controller.signal })
                 .then(handleResponse)
                 .then(content => {
+                    if (controller.signal.aborted) return;
+                    if (currentFilePathInput.value !== openPath || markdownEditor.value !== before) {
+                        window.toast('info', 'The open file changed. Select the other file again to switch.');
+                        return;
+                    }
+                    // A cancelled or failed switch must leave the draft recoverable.
+                    if (isDirty) clearDraft(openPath);
                     currentDirectory = path.substring(0, path.lastIndexOf('/'));
                     editorContainer.style.display = 'block';
                     noFileSelected.style.display = 'none';
@@ -446,6 +459,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     }
                 })
                 .catch(error => {
+                    if (controller.signal.aborted) return;
                     handleError(error);
                     // The initial load starts with "select a file" hidden
                     // behind the skeleton — bring it back if the editor never
@@ -454,7 +468,11 @@ document.addEventListener('DOMContentLoaded', function () {
                         noFileSelected.style.display = 'block';
                     }
                 })
-                .finally(clearEditorLoading);
+                .finally(() => {
+                    if (pendingOpen !== controller) return;
+                    pendingOpen = null;
+                    clearEditorLoading();
+                });
         });
     }
 
@@ -841,6 +859,8 @@ document.addEventListener('DOMContentLoaded', function () {
             cancelButtonText: 'Not now',
             customClass: Object.assign(window.swalClasses(), { denyButton: 'btn btn-outline-danger' })
         }).then(result => {
+            // A late dialog belongs to the file and content it opened for.
+            if (currentFilePathInput.value !== path || markdownEditor.value !== loadedContent) return;
             if (result.isConfirmed) {
                 markdownEditor.value = draft;
                 isDirty = true;
