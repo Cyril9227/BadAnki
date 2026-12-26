@@ -541,6 +541,8 @@
     }
 </style>
 
+{# Only pages displaying or previewing Markdown need the parsers and math helpers. #}
+{% if uses_markdown %}
 <!-- defer: both are only called from DOMContentLoaded handlers, so they don't
      need to block first paint. -->
 <script defer src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js" integrity="sha384-948ahk4ZmxYVYOc+rxN1H2gM1EJ2Duhp7uHtZ4WSLkV4Vtx5MUqnV+l7u9B+jFv+" crossorigin="anonymous"></script>
@@ -688,6 +690,9 @@
             : '<span class="badge bg-secondary ms-2">Q&A</span>';
     };
 
+</script>
+{% endif %}
+<script>
     // Escape HTML for safe insertion into template strings that are later
     // assigned to innerHTML. Prevents content like `</textarea><script>` from
     // breaking out of raw-text elements.

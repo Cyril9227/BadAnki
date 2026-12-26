@@ -747,6 +747,8 @@ def test_review_page_uses_markdown_code_block_styling(mock_get_user, client, db_
     assert response.status_code == 200
     assert 'id="question-content"' in response.text
     assert 'id="answer-content"' in response.text
+    assert "npm/marked@" in response.text
+    assert "npm/dompurify@" in response.text
     assert response.text.count("markdown-content review-card-content") == 2
     assert ".review-card-content pre" in response.text
     assert ".review-card-content code" in response.text
