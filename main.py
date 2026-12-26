@@ -1634,6 +1634,8 @@ async def view_course(request: Request, course_path: str, conn: psycopg2.extensi
 
     return templates.TemplateResponse(request, "course_viewer.html", {
         "metadata": metadata,
+        # Same fallback as the course list: the file name, without .md.
+        "title": crud.course_display_title(metadata, posixpath.basename(course_path).removesuffix(".md")),
         "content": body,
         "course_path": course_path,
         "available_providers": _available_providers(user),

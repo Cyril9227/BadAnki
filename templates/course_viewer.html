@@ -2,7 +2,7 @@
 {% extends "layout.html" %}
 {% set uses_markdown = true %}
 
-{% block title %}{{ metadata.get('title', 'Course') }}{% endblock %}
+{% block title %}{{ title }}{% endblock %}
 
 {% block head %}
 {{ super() }}
@@ -164,7 +164,7 @@
 
 {% block content %}
 <div class="course-header-bar mb-3">
-    <h1 class="course-title">{{ metadata.get('title', 'Untitled Course') }}</h1>
+    <h1 class="course-title">{{ title }}</h1>
     <div class="course-actions" role="toolbar" aria-label="Course actions">
         <a href="/edit-course/{{ course_path | urlencode }}" class="btn action-btn">
             {{ icon('pen', 14) }} Edit
