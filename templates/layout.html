@@ -467,7 +467,18 @@
         max-width: 100%;
         overflow-x: auto;
         display: block;
+        margin-bottom: 1rem;
     }
+    /* Keep words whole so a wide table scrolls instead of squeezing every
+       column down to a few letters. */
+    .markdown-content th,
+    .markdown-content td {
+        padding: 0.4rem 0.75rem;
+        border: 1px solid rgb(var(--border-rgb));
+        word-break: normal;
+        overflow-wrap: normal;
+    }
+    .markdown-content th { background-color: rgba(var(--border-rgb), 0.3); }
 
     /* Shared skeleton placeholder for client-rendered content. */
     .skeleton-line {
@@ -518,7 +529,7 @@
 
     /* Handle long URLs and text without spaces */
     .markdown-content a {
-        word-break: break-all;
+        overflow-wrap: anywhere;
     }
 
     /* Cloze card styles */
