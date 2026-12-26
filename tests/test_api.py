@@ -447,6 +447,19 @@ def test_courses_page_is_server_rendered(mock_get_user, client, db_conn):
     assert "calculus" in response.text             # tag chip
 
 @patch("main.supabase.auth.get_user")
+def test_course_without_a_title_shows_its_file_name(mock_get_user, client, db_conn):
+    """A bare "title:" parses to None and used to be displayed as "None"."""
+    auth_client, _, csrf_token = authenticate_client(mock_get_user, client, db_conn, email="untitled@example.com")
+    for path, content in (("blank.md", "---\ntitle:\ntags: [misc]\n---\nBody"), ("plain.md", "Just text")):
+        auth_client.post("/api/course-content", json={"path": path, "content": content},
+                         headers={"X-CSRF-Token": csrf_token})
+    assert '<h1 class="course-title">blank</h1>' in auth_client.get("/courses/blank.md").text
+    assert '<h1 class="course-title">plain</h1>' in auth_client.get("/courses/plain.md").text
+    listing = auth_client.get("/courses").text
+    assert "<strong>blank</strong>" in listing and "<strong>None</strong>" not in listing
+    assert "<strong>blank</strong>" in auth_client.get("/tags/misc").text
+
+@patch("main.supabase.auth.get_user")
 def test_courses_page_has_search_sort_and_recency(mock_get_user, client, db_conn):
     """The list was a bare alphabetical dump. It now carries a search box, a
     sort control, a count, and the last-edited time that `courses.updated_at`

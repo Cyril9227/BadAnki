@@ -184,8 +184,16 @@ def _head_metadata(head: str) -> dict:
         return {}
 
 
+def course_display_title(metadata: dict, fallback: str) -> str:
+    """The frontmatter title, or the fallback when it is missing or blank. A
+    bare "title:" line parses to None, which .get(key, default) lets through
+    and the pages then printed as "None"."""
+    title = metadata.get('title')
+    return (str(title).strip() if title is not None else "") or fallback
+
+
 def _course_title(head: str, fallback: str) -> str:
-    return _head_metadata(head).get('title', fallback)
+    return course_display_title(_head_metadata(head), fallback)
 
 
 def _build_course_tree(entries) -> list:
@@ -269,7 +277,7 @@ def get_courses_overview_for_user(conn, auth_user_id: str):
         metadata = _head_metadata(row["head"])
         courses.append({
             "path": row["path"],
-            "display": metadata.get("title", name),
+            "display": course_display_title(metadata, name),
             "updated_at": row["updated_at"],
         })
         tags.update(sanitize_tags(metadata.get("tags")))
@@ -408,7 +416,7 @@ def get_courses_by_tag_for_user(conn, tag: str, auth_user_id: str):
             if tag.lower() in sanitize_tags(post.metadata.get('tags')):
                 tagged_courses.append({
                     'path': course['path'],
-                    'title': post.metadata.get('title', posixpath.basename(course['path']).replace('.md', ''))
+                    'title': course_display_title(post.metadata, posixpath.basename(course['path']).replace('.md', ''))
                 })
         except Exception:
             continue
