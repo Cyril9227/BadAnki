@@ -33,7 +33,7 @@
                     <!-- One form for both cases: the backend tries to sign in,
                          and when the account doesn't exist the page offers to
                          create it (errors come back as JSON from POST /auth). -->
-                    <div id="error-alert" class="alert alert-danger d-none"></div>
+                    <div id="error-alert" role="status" class="alert alert-danger d-none"></div>
                     <form id="auth-form" method="post" action="/auth">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                         <input type="hidden" id="action" name="action" value="login">
@@ -66,10 +66,6 @@
 
 {% block scripts %}
 <script type="module">
-    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.114.0/+esm';
-
-    const supabase = createClient('{{ supabase_url }}', '{{ supabase_key }}');
-
     // ?next= is where the visitor was headed when login got in the way (a
     // shared /card link, say). The server decides whether it is safe to
     // honour; the page only carries it: through the form for passwords, and
@@ -82,13 +78,32 @@
         ? { redirectTo: window.location.origin + '/auth?next=' + encodeURIComponent(nextUrl) }
         : {};
 
-    document.getElementById('google-login').addEventListener('click', async () => {
-        await supabase.auth.signInWithOAuth({ provider: 'google', options: oauthOptions });
-    });
+    // Email login must still work when the OAuth SDK is slow or unavailable.
+    // The returning OAuth callback is handled separately by layout.html.
+    const googleButton = document.getElementById('google-login');
+    const githubButton = document.getElementById('github-login');
+    let oauthClient;
 
-    document.getElementById('github-login').addEventListener('click', async () => {
-        await supabase.auth.signInWithOAuth({ provider: 'github', options: oauthOptions });
-    });
+    async function startOAuth(provider) {
+        googleButton.disabled = githubButton.disabled = true;
+        hideError();
+        window.toast('info', provider === 'google' ? 'Connecting to Google…' : 'Connecting to GitHub…');
+        try {
+            if (!oauthClient) {
+                const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.114.0/+esm');
+                oauthClient = createClient({{ supabase_url | tojson }}, {{ supabase_key | tojson }});
+            }
+            const { error } = await oauthClient.auth.signInWithOAuth({ provider, options: oauthOptions });
+            if (error) throw error;
+        } catch {
+            showError('Could not start social sign-in. Reload the page to try again or use email below.');
+        } finally {
+            googleButton.disabled = githubButton.disabled = false;
+        }
+    }
+
+    googleButton.addEventListener('click', () => startOAuth('google'));
+    githubButton.addEventListener('click', () => startOAuth('github'));
 
     const form = document.getElementById('auth-form');
     const actionInput = document.getElementById('action');
@@ -96,7 +111,7 @@
     const emailInput = document.getElementById('email');
 
     // --- CSRF Token for AJAX ---
-    const csrfToken = document.querySelector('input[name="csrf_token"]').value;
+    const csrfToken = form.elements.csrf_token.value;
 
     const errorAlert = document.getElementById('error-alert');
 
