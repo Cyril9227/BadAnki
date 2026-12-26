@@ -1141,12 +1141,12 @@ def generate_cards(text: str, mode="gemini", api_key: str = None, card_type: str
             from google import genai
             client = genai.Client(api_key=api_key)
             response = client.models.generate_content(
-                model='gemini-2.5-flash',
+                model='gemini-3.5-flash-lite',
                 contents=prompt,
+                # No temperature/top_p/top_k: Google deprecated them from this
+                # model on and may answer 400. Thinking already defaults to
+                # "minimal" here, matching the other two providers.
                 config={
-                    'temperature': 0.5,
-                    'top_p': 0.95,
-                    'top_k': 64,
                     'max_output_tokens': 4096 if topic_mode else 8192,
                     'response_mime_type': 'application/json',
                     'response_json_schema': CARDS_JSON_SCHEMA,
