@@ -501,6 +501,17 @@ def test_relative_time_filter():
     assert relative_time(now - timedelta(days=10)) == "1 week ago"
     assert relative_time(now - timedelta(days=400)) == "1 year ago"
 
+@patch("main.supabase.auth.get_user")
+def test_tag_containing_a_slash_has_a_page(mock_get_user, client, db_conn):
+    auth_client, _, csrf_token = authenticate_client(mock_get_user, client, db_conn, email="slashtag@example.com")
+    auth_client.post("/api/course-content",
+                     json={"path": "pipelines.md", "content": "---\ntitle: Pipelines\ntags: [ci/cd]\n---\nBody"},
+                     headers={"X-CSRF-Token": csrf_token})
+    assert 'href="/tags/ci/cd"' in auth_client.get("/courses").text
+    page = auth_client.get("/tags/ci/cd")
+    assert page.status_code == 200
+    assert "Pipelines" in page.text
+
 def test_get_courses_page_unauthenticated(client):
     response = client.get("/courses", follow_redirects=False)
     assert response.status_code == 303
