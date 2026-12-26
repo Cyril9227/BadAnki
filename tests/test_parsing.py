@@ -58,3 +58,21 @@ def test_cloze_pattern_accepts_latex_braces_in_the_blank():
     assert nested and nested.group(1) == r"\frac{\sqrt{2}}{2}"
     assert CLOZE_PATTERN.search("plain {braces} only") is None
     assert CLOZE_PATTERN.search("{{c1::unbalanced {brace}}") is None
+
+
+@pytest.mark.parametrize("latex", [
+    r"$$\begin{pmatrix} a & b \\ c & d \end{pmatrix}$$",
+    r"$$f(x) = \begin{cases}x\\y\end{cases}$$",  # no space after the break
+    r"\[\begin{aligned} a &= b \\ &= c \end{aligned}\]",
+    r"$\sum_{\substack{i<n \\ j<m}} a_{ij}$",
+])
+def test_normalize_keeps_row_breaks(latex):
+    assert normalize_cards([{"answer": latex}])[0]["answer"] == latex
+
+
+def test_normalize_still_repairs_double_escaped_latex():
+    cards = [{"question": r"$\\frac{1}{2}$",
+              "answer": r"$$\\begin{pmatrix} a \\\\ b \\end{pmatrix}$$"}]
+    fixed = normalize_cards(cards)[0]
+    assert fixed["question"] == r"$\frac{1}{2}$"
+    assert fixed["answer"] == r"$$\begin{pmatrix} a \\ b \end{pmatrix}$$"
