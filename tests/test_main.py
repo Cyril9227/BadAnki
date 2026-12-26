@@ -24,3 +24,18 @@ def test_plain_pages_skip_markdown_bundles(path):
     assert "npm/marked@" not in response.text
     assert "npm/dompurify@" not in response.text
     assert "window.fetchJson" in response.text
+
+
+def test_non_utf8_cookie_is_readable():
+    """Called directly: TestClient re-encodes headers as UTF-8, so a request
+    through it can never carry the byte that used to raise."""
+    from middleware import _cookie_value
+    scope = {"headers": [(b"cookie", b"legacy=caf\xe9; csrf_token=abc")]}
+    assert _cookie_value(scope, "csrf_token") == "abc"
+
+
+def test_non_ascii_csrf_token_is_rejected_not_a_crash():
+    response = TestClient(app).post("/logout", headers={
+        "Cookie": b"csrf_token=caf\xe9", "X-CSRF-Token": b"th\xe9",
+    })
+    assert response.status_code == 403

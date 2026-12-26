@@ -14,7 +14,9 @@ MAX_REQUEST_BODY_BYTES = int(os.environ.get("MAX_REQUEST_BODY_BYTES", str(5 * 10
 def _header_value(scope: Scope, name: bytes) -> str | None:
     for header_name, header_value in scope.get("headers", []):
         if header_name == name:
-            return header_value.decode()
+            # latin-1, as Starlette does: HTTP headers are bytes, and one stray
+            # non-UTF-8 cookie used to turn every page into a 500.
+            return header_value.decode("latin-1")
     return None
 
 
@@ -185,8 +187,9 @@ class CSRFMiddleware:
                 except Exception:
                     pass
 
-            # Validate CSRF token
-            if not csrf_token_from_cookie or not csrf_token_from_request or not secrets.compare_digest(csrf_token_from_cookie, csrf_token_from_request):
+            # Validate CSRF token. Compare bytes: compare_digest raises TypeError
+            # on a non-ASCII str, i.e. a 500 where a 403 belongs.
+            if not csrf_token_from_cookie or not csrf_token_from_request or not secrets.compare_digest(csrf_token_from_cookie.encode(), csrf_token_from_request.encode()):
                 response = JSONResponse(
                     status_code=403,
                     content={"detail": "CSRF token mismatch"},
