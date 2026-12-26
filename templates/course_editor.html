@@ -628,12 +628,13 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             if (sameFile) isDirty = false;
             draftStore.remove(draftKey(path));
-            if (!inPlace) {
+            // A slow save for A must not take someone editing B back to A.
+            if (sameFile && !inPlace) {
                 // Complete the view → edit → save loop on the rendered course.
                 window.location.href = '/courses/' + path.split('/').map(encodeURIComponent).join('/');
                 return;
             }
-            window.toast('success', 'Saved');
+            window.toast('success', sameFile ? 'Saved' : `Saved ${path}`);
             loadFileTree();
         })
         .catch(handleError)
