@@ -12,6 +12,14 @@
         color: rgb(var(--muted-foreground-rgb));
         font-size: 0.875rem;
     }
+    /* Let the provider menu extend beyond this card on phones. */
+    .topic-card { overflow: visible; }
+    @media (max-width: 991.98px) {
+        .topic-actions { flex-wrap: wrap; }
+        .topic-actions > * { flex: 1 0 auto; }
+        .topic-actions .seg-btn { flex: 1; }
+        .topic-actions .seg-toggle, .topic-actions .btn-group { min-height: 2.75rem; }
+    }
     /* The topic box grows with its content (script-driven, capped here) —
        no drag handle needed, and long requests stay fully visible. */
     #ai-topic-input {
@@ -27,13 +35,13 @@
 
 {# The lazy path: describe a topic, review the generated batch in the shared
    generation modal (same flow as course pages), save the keepers. #}
-<div class="card mb-4">
+<div class="card mb-4 topic-card">
     <div class="card-body">
         <label for="ai-topic-input" class="form-label fw-semibold">{{ icon('sparkles', 14) }} Let AI draft your cards</label>
         <div class="d-flex flex-column flex-lg-row gap-2">
             <textarea id="ai-topic-input" class="form-control flex-grow-1" maxlength="500" rows="2"
                       placeholder="e.g. Integration tricks: +1/−1, partial fraction decomposition, u-substitution"></textarea>
-            <div class="d-flex gap-2 justify-content-between">
+            <div class="topic-actions d-flex gap-2 justify-content-between">
                 <div class="seg-toggle" role="group" aria-label="Card type">
                     {# "Any" lets the model pick per card; Q&A/Cloze force it. #}
                     <input type="radio" class="btn-check" name="ai-card-type" id="ai-type-any" value="any" autocomplete="off" checked>
