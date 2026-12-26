@@ -106,6 +106,11 @@ def robust_json_loads(raw: str) -> Any:
 
     return parsed
 
+# Commands whose argument or body is laid out in rows separated by "\\".
+_LATEX_ENVIRONMENT = re.compile(r'(?<!\\)\\(?:begin|substack)(?![A-Za-z])')
+_DOUBLED_LATEX_ENVIRONMENT = re.compile(r'(?<!\\)\\\\(?:begin|substack)(?![A-Za-z])')
+
+
 def normalize_latex_for_mathjax(text: str) -> str:
     """
     Collapse multiple backslashes to single backslash where it matters for LaTeX (before letters,
@@ -113,6 +118,15 @@ def normalize_latex_for_mathjax(text: str) -> str:
     """
     if not isinstance(text, str):
         return text
+
+    # Inside an environment "\\" is a row break, not a doubled escape. A
+    # singly escaped \begin proves the text is escaped correctly, so leave it
+    # alone: collapsing merged every row of a matrix, cases or aligned block.
+    if _LATEX_ENVIRONMENT.search(text):
+        return text
+    # The whole environment is double-escaped: halve it, which keeps the rows.
+    if _DOUBLED_LATEX_ENVIRONMENT.search(text):
+        return text.replace('\\\\', '\\')
 
     # 1) collapse repeated backslashes before letters into a single backslash
     text = re.sub(r'\\{2,}([A-Za-z])', r'\\\1', text)
