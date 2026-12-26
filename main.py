@@ -100,6 +100,7 @@ MAX_COURSE_CONTENT_LEN = 1_000_000
 MAX_CARD_QUESTION_LEN = 10_000
 MAX_CARD_ANSWER_LEN = 50_000
 MAX_GENERATED_CARDS_PER_REQUEST = 100
+REVIEW_EXCLUDE_LIMIT = 200
 # A theme name is a tag; the cap keeps one card from carrying a wall of them.
 MAX_CARD_TAGS = 10
 MAX_CARD_TAG_LEN = 40
@@ -1924,6 +1925,7 @@ async def review(request: Request, tag: str = None, conn: psycopg2.extensions.co
         # From the same round trip as the card; None when activity tracking
         # is unavailable, which hides the badge as the old dict did.
         "streak_current": streak_current,
+        "review_exclude_limit": REVIEW_EXCLUDE_LIMIT,
         "tag": tag,
         "csrf_token": csrf_token
     })
@@ -2006,11 +2008,11 @@ async def undo_review_ajax(
 
 
 def _parse_exclude(exclude: str | None) -> list[int]:
-    """Keep the most recent 200 skipped IDs so older cards can cycle back."""
+    """Keep the most recent skipped IDs so older cards can cycle back."""
     if not exclude:
         return []
     # isdecimal, not isdigit: "²".isdigit() is True and int("²") raises.
-    return [int(part) for part in exclude.split(",")[-200:] if part.strip().isdecimal()]
+    return [int(part) for part in exclude.split(",")[-REVIEW_EXCLUDE_LIMIT:] if part.strip().isdecimal()]
 
 
 @app.get("/api/review/next", response_class=JSONResponse)
